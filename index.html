@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<title>Phool tumhe dekh rahe hain</title>
+<meta name="claude:search" content="A flirty interactive 3D flower garden in Hinglish. Sunflowers turn to follow the visitor's finger and put on heart sunglasses, orchid buds bloom on tap, the sky moves from day to sunset to a firefly night, and a floating bouquet ends with a coffee date question. Dreamy blue and pink sky. Also called a digital bouquet, date invite or love page.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Modak&family=Outfit:wght@500;600&display=swap">
+<style>
+:root{color-scheme:dark;--sun:#ffd21f;--ink:#3a1800}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;overflow:hidden;background:#2563eb;color:#fff;font:500 18px/1.45 Outfit,system-ui,sans-serif}
+.sky,#c{position:fixed;inset:0;width:100%;height:100%}
+.sky{transition:opacity 2.4s}
+#day{background:linear-gradient(#1d56dc,#4d8df5 45%,#ffc9e2 82%)}
+#dusk{background:linear-gradient(#6d1757,#d63a6c 45%,#ff9b5e 82%);opacity:0}
+#night{background:linear-gradient(#081038,#17246a 55%,#35479c 90%);opacity:0}
+#c{touch-action:none;outline:0}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="sky" id="day"></div><div class="sky" id="dusk"></div><div class="sky" id="night"></div>
+<canvas id="c" aria-label="3D sunflower aur orchid garden"></canvas>
+<style>
+main{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:26px 18px max(26px,env(safe-area-inset-bottom));pointer-events:none}
+h1{font:400 clamp(38px,10.500vw,58px)/.98 Modak,'Arial Rounded MT Bold',system-ui,sans-serif;margin:0 auto;max-width:11em;text-wrap:balance;text-shadow:0 3px 0 #0003}
+#line{margin:10px auto 0;max-width:30ch;font-size:19px;text-wrap:balance;text-shadow:0 1px 10px #0007}
+.in{animation:in .7s both}
+@keyframes in{from{opacity:0;transform:translateY(14px) scale(.97)}}
+#btns{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;pointer-events:auto}
+button{font:600 18px/1.2 Outfit,system-ui,sans-serif;min-height:52px;padding:12px 26px;border:0;border-radius:28px;background:var(--sun);color:var(--ink);box-shadow:0 5px 0 #c47a00;cursor:pointer;touch-action:manipulation}
+#b1:not(:last-child),#b0:not(:only-child){padding-inline:18px;font-size:16px}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 #c47a00}
+button.soft{background:#fff;color:#7a1450;box-shadow:0 5px 0 #e08ab8}
+button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+@media(min-width:820px){main::before{content:'';position:absolute;z-index:-1;inset:0 45% 0 0;background:linear-gradient(90deg,#0b1f6bcc,#0b1f6b99 55%,#0b1f6b00)}main{align-items:flex-start;justify-content:center;gap:30px;text-align:left;padding-left:7vw}h1,#line{margin-left:0}h1{font-size:clamp(50px,5.600vw,84px);max-width:7.500em}#btns{justify-content:flex-start;max-width:460px}}
+</style>
+<main><div aria-live="polite"><h1 id="head">Hi, ye phool tumhe dekh rahe hain</h1><p id="line">Yakeen nahi? Screen par ungli ghumao.</p></div><div id="btns"></div></main>
+ 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+// ---- the story: t is time of day (0 day, 1 dusk, 2 night) ----
+const story=[
+ {h:'Hi, ye phool tumhe dekh rahe hain',p:'Yakeen nahi? Screen par ungli ghumao.',b:['Par mujhe hi kyun?'],t:0,at:'sun'},
+ {h:'Suraj ko toh bina chashme dekh lete hain',p:'Tumhe dekhne ke liye lagana pada.',b:['Haha, smooth. Aage?'],t:0,at:'sun'},
+ {h:'Orchid thode nakhre karta hai',p:'Khilne mein mahine laga deta hai. Tum ek kali ko touch karke dekho.',b:['Sab khila do'],t:.12,at:'orc'},
+ {h:'Lo, suraj bhi chala',p:'Ab sunflowers sar jhuka lenge. Unki duty khatam.',b:['Phir kya hua?'],t:1,at:'sun'},
+ {h:'Par tum toh yahin ho',p:'Raat ho gayi, aur ye ab bhi tumhe hi dekh rahe hain. Main bhi.',b:['Okay, ye cute tha'],t:2,at:'sun'},
+ {h:'Ye poora guldasta tumhara',p:'Sunflower tumhari smile ke liye, orchid tumhari adaa ke liye. Ab batao, coffee pe chalein?',b:['Haan, chalo','Haan, par treat tumhari','Soch ke bataungi'],t:2,at:'bou'}];
+const buds=['Ek khila. Tumhara touch hi kaafi tha.','Do. Ab ye sharma bhi raha hai.','Teen. Google pe aisa koi case nahi hai.','Chaar. Baaki phool jealous ho rahe hain.','Paanch! Mahino ka kaam, tumne seconds mein kar diya.'];
+const ends=[['Date pakki!','Iska screenshot mujhe bhejo. Phool main laaunga, tum bas smile le aana.'],['Deal! Treat meri','Iska screenshot mujhe bhejo. Tum coffee chuno, main tumhe dekhta rahunga. Sunflower ki tarah.'],['Aaram se socho','Koi jaldi nahi. Phool bhi yahin hain, aur guldasta har haal mein tumhara hai.']];
+let S={k:0,open:0,end:-1},W3=null;
+function say(h,p){for(const[e,v]of[[$('head'),h],[$('line'),p]])if(e.textContent!==v){e.textContent=v;e.classList.remove('in');void e.offsetWidth;e.classList.add('in')}}
+function draw(){
+  const c=story[S.k],d=S.end>=0;
+  say(d?ends[S.end][0]:c.h,d?ends[S.end][1]:S.k===2&&S.open?buds[S.open-1]:c.p);
+  const b=d?['Phir se dekho']:S.k===2&&S.open===5?['Tum magic ho kya?']:c.b;
+  $('btns').innerHTML=b.map((x,i)=>`<button id="b${i}"${i===2||d?' class="soft"':''}>${x}</button>`).join('');
+  $('dusk').style.opacity=c.t>=1?1:c.t;$('night').style.opacity=c.t===2?1:0;
+}
+$('btns').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b)return;const i=+b.id.slice(1);
+  if(S.end>=0)S={k:0,open:0,end:-1};
+  else if(S.k===5){S.end=i;W3?.rain(i===2?25:110)}
+  else if(S.k===2&&S.open<5){S.open=5;W3?.rain(50)}
+  else S.k++;
+  draw();
+});
+ 
+function world(){
+const T=THREE,cv=$('c'),R=new T.WebGLRenderer({canvas:cv,alpha:true,antialias:true});
+R.outputEncoding=T.sRGBEncoding;R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+const sc=new T.Scene(),cam=new T.PerspectiveCamera(32,1,.1,200),C=h=>new T.Color(h).convertSRGBToLinear();
+sc.fog=new T.Fog(0xffffff,16,60);
+const rnd=(a,b)=>a+Math.random()*(b-a),lerp=(a,b,t)=>a+(b-a)*t,cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x));
+const V=(x,y,z)=>new T.Vector3(x,y,z),M=(p,r=[0,0,0],s=1)=>new T.Matrix4().compose(V(...p),new T.Quaternion().setFromEuler(new T.Euler(...r)),Array.isArray(s)?V(...s):V(s,s,s));
+// one curved petal: y runs along it, z is towards the viewer
+function petal(len,w,prof,cup,curl,col,nu=6,nv=10){
+  const p=[],c=[],ix=[];
+  for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){
+    const u=i/nu*2-1,v=j/nv,k=col(u,v);
+    p.push(u*w*prof(v),v*len,cup*u*u*prof(v)+curl*v*v);c.push(k.r,k.g,k.b);
+    if(i<nu&&j<nv){const a=j*(nu+1)+i,b=a+nu+1;ix.push(a,a+1,b,b,a+1,b+1)}
+  }
+  const g=new T.BufferGeometry();g.setIndex(ix);
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));
+  g.computeVertexNormals();return g;
+}
+function tint(g,c){const n=g.attributes.position.count,a=new Float32Array(n*3);for(let i=0;i<n;i++)c.toArray(a,i*3);g.setAttribute('color',new T.BufferAttribute(a,3));if(!g.index)g.setIndex([...Array(n).keys()]);return g}
+function merge(parts){
+  const p=[],n=[],c=[],ix=[];let o=0;
+  for(const[g0,m]of parts){const g=g0.clone().applyMatrix4(m),A=g.attributes;
+    for(const[a,b]of[[A.position,p],[A.normal,n],[A.color,c]])for(let i=0;i<a.array.length;i++)b.push(a.array[i]);
+    for(let i=0;i<g.index.array.length;i++)ix.push(g.index.array[i]+o);o+=A.position.count}
+  const g=new T.BufferGeometry();g.setIndex(ix);
+  [['position',p],['normal',n],['color',c]].forEach(([k,a])=>g.setAttribute(k,new T.Float32BufferAttribute(a,3)));return g;
+}
+const mat=(o={})=>new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:.62,...o});
+const mP=mat(),mO=mat({roughness:.42}),mesh=(g,m)=>{const x=new T.Mesh(g,m);x.castShadow=x.receiveShadow=true;return x};
+const mix=(a,b,t)=>a.clone().lerp(b,cl(t));
+ 
+// ---- sunflower ----
+const y1=C('#ee7d00'),y2=C('#ffc60a'),y3=C('#ffe04a');
+const sp=petal(.72,.135,v=>Math.pow(Math.sin(Math.PI*Math.pow(cl(v,.03,.995),.72)),.75),.05,.1,(u,v)=>mix(mix(y1,y2,v*2.2),y3,(v-.45)*1.500).multiplyScalar(1-.16*Math.abs(Math.sin(u*7))));
+const leafC=[C('#2c6b2a'),C('#6fae3c')];
+const leaf=petal(1,.3,v=>Math.pow(Math.sin(Math.PI*Math.pow(cl(v,.02,.99),.65)),.8),-.12,-.35,(u,v)=>mix(leafC[0],leafC[1],Math.abs(u)<.12?.9:.25+v*.4));
+const head=(()=>{
+  const a=[];
+  for(let r=0;r<3;r++){const n=[19,17,15][r];for(let i=0;i<n;i++){const t=(i+r*.36)/n*6.283+rnd(-.06,.06),s=rnd(.92,1.080)*[1,.95,.8][r];
+    a.push([sp,new T.Matrix4().makeRotationZ(t).multiply(M([0,.35,r*.05-.03],[.08+r*.2+rnd(-.07,.07),rnd(-.2,.2),0],s))])}}
+  for(let i=0;i<14;i++)a.push([leaf,new T.Matrix4().makeRotationZ(i/14*6.283).multiply(M([0,.12,-.12],[-.1,0,0],[.5,.55,.5]))]);
+  a.push([tint(new T.SphereGeometry(.47,28,10,0,6.283,0,1.571),C('#3a1804')),M([0,0,-.02],[1.571,0,0],[1,.42,1])]);
+  a.push([tint(new T.SphereGeometry(.3,14,8),C('#3f7a30')),M([0,0,-.12],[0,0,0],[1,1,.6])]);
+  const cs=['#8a4a12','#5a2806','#b86a16'].map(C),sg=cs.map(c=>tint(new T.OctahedronGeometry(.026),c));
+  for(let i=0;i<300;i++){const q=Math.sqrt(i/300),r=.465*q,t=i*2.39996;a.push([sg[q>.8?2:q>.42?1:0],M([r*Math.cos(t),r*Math.sin(t),.2*Math.sqrt(1-q*q*.93)-.01],[0,0,t],[1,1,1.700])])}
+  return merge(a);
+})();
+const green=new T.MeshStandardMaterial({color:C('#4f8f35'),roughness:.8});
+const hs=new T.Shape();hs.moveTo(0,-.2);hs.bezierCurveTo(-.3,.02,-.24,.22,-.11,.22);hs.bezierCurveTo(-.03,.22,0,.15,0,.12);hs.bezierCurveTo(0,.15,.03,.22,.11,.22);hs.bezierCurveTo(.24,.22,.3,.02,0,-.2);
+const hg=new T.ExtrudeGeometry(hs,{depth:.03,bevelSize:.025,bevelThickness:.02,bevelSegments:3,curveSegments:14}),lg=new T.ShapeGeometry(hs,14);
+const mF=new T.MeshStandardMaterial({color:C('#ff2d8a'),roughness:.2,emissive:C('#ff2d8a'),emissiveIntensity:.18}),mL=new T.MeshStandardMaterial({color:C('#2a0620'),roughness:.08,metalness:.3});
+const shine=new T.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.75});
+function shades(){
+  const g=new T.Group();
+  for(const x of[-.255,.255]){const f=mesh(hg,mF);f.position.x=x;f.scale.set(1.080,1.080,1);const l=new T.Mesh(lg,mL);l.position.set(x,.005,.058);l.scale.setScalar(.92);
+    const s=new T.Mesh(new T.PlaneGeometry(.035,.15),shine);s.position.set(x-.07,.07,.064);s.rotation.z=-.6;g.add(f,l,s)}
+  const b=mesh(new T.BoxGeometry(.16,.045,.05),mF);b.position.set(0,.09,.03);g.add(b);return g;
+}
+const suns=[[0,2.550,0,1.080],[-1.700,1.750,.5,.74],[1.700,1.950,.4,.8],[-3.100,2.900,-1.300,.95],[3.200,2.950,-1.500,.95],[-1.250,3.750,-1.900,.72],[1.350,3.900,-2.200,.74],[-5,2.200,-.6,.9],[5.100,2.100,-.5,.9]].map(([x,y,z,s],i)=>{
+  const h=new T.Group(),m=mesh(head,mP);h.add(m);h.position.set(x,y,z);h.scale.setScalar(s);sc.add(h);
+  const cu=new T.CatmullRomCurve3([V(x*.9,0,z-.5),V(x*.94+.12,y*.5,z-.55),V(x,y-.35*s,z-.4*s),V(x,y,z-.12*s)]);
+  const st=mesh(new T.TubeGeometry(cu,20,.055*s+.012,8),green);sc.add(st);const all=[h,st];
+  [.3,.52].forEach((t,j)=>{const p=cu.getPoint(t),l=mesh(leaf,mP);l.position.copy(p);l.rotation.set(.5,j?.4:-.4,j?-1.200:1.200);l.scale.setScalar(.95*s);sc.add(l);all.push(l)});
+  const g=shades();h.add(g);g.scale.setScalar(.001);
+  return{h,g,all,home:h.position.clone(),q:new T.Quaternion(),ph:i*1.700,i};
+});
+ 
+// ---- orchid ----
+const o0=C('#fff2f8'),o1=C('#f078bd'),o2=C('#c9237f'),round=v=>Math.pow(Math.sin(Math.PI*Math.pow(cl(v,.02,.985),.8)),.55);
+const oc=(u,v)=>mix(mix(o0,o1,(v-.1)*1.500),o2,Math.pow(Math.abs(Math.sin(u*9+v*2)),6)*.55*(1-v*.6)+Math.max(0,v-.8)*.6);
+const pw=petal(.62,.4,round,-.08,.05,oc,10,12),ps=petal(.6,.22,round,-.05,-.04,oc,6,10);
+const lipC=(u,v)=>mix(C('#ffc21a'),C('#b00f62'),v*3-.2);
+const lip=merge([[petal(.32,.13,round,.1,.12,lipC),M([0,0,.06],[.75,0,3.1416])],[petal(.2,.09,round,.08,.12,lipC),M([.02,0,.06],[.9,0,-1.900])],[petal(.2,.09,round,.08,.12,lipC),M([-.02,0,.06],[.9,0,1.900])],[tint(new T.SphereGeometry(.06,12,8),C('#fff')),M([0,.02,.1],[0,0,0],[1,1,1.500])],[tint(new T.SphereGeometry(.035,8,6),C('#ffc21a')),M([0,-.05,.13])]]);
+const budG=merge([[tint(new T.SphereGeometry(.2,20,14),C('#ee6fb6')),M([0,0,0],[0,0,0],[.85,1.250,.85])],[tint(new T.SphereGeometry(.13,14,10),C('#8fb84a')),M([0,.17,0],[0,0,0],[.9,.7,.9])]]);
+function bloom(o=0){
+  const g=new T.Group(),ps_=[];
+  [[ps,0,-.02],[ps,2.200,-.02],[ps,-2.200,-.02],[pw,1.280,.03],[pw,-1.280,.03]].forEach(([geo,a,z])=>{const r=new T.Group();r.rotation.z=a;r.position.z=z;const m=mesh(geo,mO);r.add(m);g.add(r);ps_.push(m)});
+  const l=mesh(lip,mO);g.add(l);const bd=mesh(budG,mO);bd.position.z=.12;g.add(bd);
+  const b={g,o,to:o,set(v){ps_.forEach((m,i)=>{m.rotation.x=lerp(1.420,i>2?.1:-.02,v);m.scale.set(lerp(.55,1,v),lerp(.5,1,v),1)});l.scale.setScalar(Math.max(.001,v));bd.visible=v<.6;bd.scale.setScalar(Math.max(.001,1-v*1.600));ps_.forEach(m=>m.visible=v>.06)}};
+  b.set(o);return b;
+}
+const orc=new T.Group();orc.position.set(13,0,0);sc.add(orc);
+function spray(pts,ts,z,s){
+  const cu=new T.CatmullRomCurve3(pts.map(p=>V(p[0],p[1],z)));
+  orc.add(mesh(new T.TubeGeometry(cu,50,.035,8),new T.MeshStandardMaterial({color:C('#5d7a35'),roughness:.7})));
+  return ts.map((t,i)=>{const p=cu.getPoint(t),b=bloom();b.g.position.set(p.x,p.y-.1,z+.22);b.g.rotation.set(.05,rnd(-.25,.25),rnd(-.14,.14));b.g.scale.setScalar(s*(1-i*.035));orc.add(b.g);return b});
+}
+const main5=spray([[-.9,0],[-1.200,1.500],[-.95,2.800],[0,3.550],[1.050,3.150],[1.350,2.100]],[.42,.56,.7,.85,1],0,.9);
+const back=spray([[.6,0],[.9,1],[.35,1.800],[-.35,1.900]],[.55,.78,1],-.5,.66);
+for(let i=0;i<8;i++){const l=mesh(leaf,mO);l.position.set(-.2+Math.cos(i)*.2,.02,Math.sin(i)*.15);l.rotation.set(1.050+(i%2)*.25,i*.785,0,'YXZ');l.scale.set(1,1.150,1);orc.add(l)}
+ 
+// ---- land, grass, far field ----
+const land=(x,y,z,sx,sy,sz,c)=>{const m=new T.Mesh(new T.SphereGeometry(1,48,24),new T.MeshStandardMaterial({color:C(c),roughness:1}));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.receiveShadow=true;sc.add(m)};
+land(6,-3.980,0,46,4,14,'#4f9a3c');land(-14,-5,-24,30,9,12,'#5fa845');land(22,-5,-28,34,10.500,12,'#79b552');
+const O=new T.Object3D(),inst=(g,m,n,f)=>{const x=new T.InstancedMesh(g,m,n);for(let i=0;i<n;i++){O.rotation.set(0,0,0);O.scale.set(1,1,1);f(i,x);O.updateMatrix();x.setMatrixAt(i,O.matrix)}sc.add(x);return x};
+const gy=(x,z)=>-3.980+4*Math.sqrt(Math.max(0,1-((x-6)/46)**2-(z/14)**2));
+const bl=petal(.55,.035,v=>1-v*.95,0,.16,(u,v)=>mix(C('#2f7030'),C('#a5d65a'),v),1,4);
+inst(bl,mP,2600,()=>{const x=rnd(-7,20),z=rnd(-5,3);O.position.set(x,gy(x,z)-.03,z);O.rotation.y=rnd(0,6);const s=rnd(.5,1.500);O.scale.set(1.300,s,1)});
+const tex=(w,f)=>{const c=document.createElement('canvas');c.width=c.height=w;f(c.getContext('2d'),w);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;return t};
+const tSun=tex(128,g=>{g.translate(64,64);for(let i=0;i<36;i++){g.save();g.rotate(i*.349+(i>17?.17:0));g.fillStyle=i>17?'#ffd21f':'#f09a00';g.beginPath();g.ellipse(0,-42,8,20,0,0,7);g.fill();g.restore()}g.fillStyle='#4a2208';g.beginPath();g.arc(0,0,26,0,7);g.fill();g.fillStyle='#7a3c0c';g.beginPath();g.arc(-3,-4,15,0,7);g.fill()});
+inst(new T.PlaneGeometry(1,1),new T.MeshStandardMaterial({map:tSun,alphaTest:.5,roughness:1}),620,i=>{
+  const right=i%2,cx=right?22:-14,cz=right?-28:-24,sx=right?34:30,sy=right?10.500:9,x=cx+rnd(-.8,.8)*sx,z=cz+rnd(.05,.8)*12,y=-5+sy*Math.sqrt(Math.max(0,1-((x-cx)/sx)**2-((z-cz)/12)**2));
+  O.position.set(x,y+.45,z+.2);O.rotation.set(-.15,rnd(-.4,.4),rnd(0,6));O.scale.setScalar(rnd(.7,1.200))});
+const glow=(a,b)=>tex(128,g=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,a);r.addColorStop(.35,b);r.addColorStop(1,b.replace(/[\d.]+\)$/,'0)'));g.fillStyle=r;g.fillRect(0,0,128,128)});
+const spr=(t,s,o=1,add)=>{const x=new T.Sprite(new T.SpriteMaterial({map:t,transparent:true,opacity:o,depthWrite:false,fog:false,blending:add?T.AdditiveBlending:T.NormalBlending}));x.scale.set(s,s,1);sc.add(x);return x};
+const sun=new T.Mesh(new T.SphereGeometry(3.200,40,24),new T.MeshBasicMaterial({color:C('#fff3b0'),fog:false})),halo=spr(glow('rgba(255,240,170,.9)','rgba(255,190,110,.35)'),20);sc.add(sun);
+const puff=tex(128,g=>{for(const[x,y,r]of[[40,76,26],[64,60,32],[90,74,26],[64,82,26]]){const q=g.createRadialGradient(x,y,0,x,y,r);q.addColorStop(0,'rgba(255,255,255,.95)');q.addColorStop(.6,'rgba(255,255,255,.7)');q.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=q;g.fillRect(0,0,128,128)}});
+const clouds=[[-9,9,-34,11],[6,7.500,-36,8],[18,10,-34,13],[30,8,-36,10],[-22,12,-36,13],[13,15,-38,9]].map(([x,y,z,s])=>{const c=spr(puff,s,.9);c.position.set(x,y,z);c.scale.y=s*.62;return c});
+const dot=glow('rgba(255,255,255,1)','rgba(255,220,120,.5)');
+const pts=(n,f,size,col)=>{const p=[];for(let i=0;i<n;i++)p.push(...f());const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));const x=new T.Points(g,new T.PointsMaterial({map:dot,size,color:C(col),transparent:true,opacity:0,depthWrite:false,blending:T.AdditiveBlending,fog:false}));sc.add(x);return x};
+const stars=pts(420,()=>[rnd(-45,45),rnd(5,50),-42],.7,'#cfdcff'),flies=pts(90,()=>[rnd(-6,6),rnd(.3,5),rnd(-3,2.500)],.2,'#ffe36a'),fp=flies.geometry.attributes.position,f0=fp.array.slice();
+ 
+// ---- floating bouquet in front of the moon ----
+const bou=new T.Group(),BY=20;bou.position.set(0,BY,0);sc.add(bou);
+const inner=new T.Group();inner.rotation.x=.42;bou.add(inner);
+{
+  const paper=(k,c)=>{const g=new T.CylinderGeometry(1.450*k,.2,2.300,72,8,true),p=g.attributes.position;
+    for(let i=0;i<p.count;i++){const y=p.getY(i)/2.300+.5,a=Math.atan2(p.getZ(i),p.getX(i)),r=1+.09*y*y*Math.sin(a*13);p.setX(i,p.getX(i)*r);p.setZ(i,p.getZ(i)*r);p.setY(i,p.getY(i)+.2*y*y*Math.sin(a*5+k*4))}
+    g.computeVertexNormals();const m=mesh(g,new T.MeshStandardMaterial({color:C(c),side:T.DoubleSide,roughness:.75,emissive:C(c),emissiveIntensity:.32}));m.position.y=-1.050;inner.add(m)};
+  paper(1,'#ff86bd');paper(.88,'#fff0f6');
+  const rb=new T.MeshStandardMaterial({color:C('#ffd21f'),roughness:.3}),r=mesh(new T.TorusGeometry(.5,.07,10,40),rb);r.rotation.x=1.571;r.position.y=-1.620;inner.add(r);
+  for(const s of[-1,1]){const l=mesh(new T.TorusGeometry(.24,.06,10,30),rb);l.position.set(s*.26,-1.550,.52);l.scale.set(1.200,.75,1);l.rotation.z=s*.35;inner.add(l);const t=mesh(new T.BoxGeometry(.11,.8,.03),rb);t.position.set(s*.17,-2,.5);t.rotation.z=s*.28;inner.add(t)}
+  const put=(o,a,e,s)=>{const d=V(Math.cos(a)*Math.sin(e),Math.cos(e),Math.sin(a)*Math.sin(e));o.position.set(d.x*1.250,d.y*.95+.05,d.z*1.250);o.quaternion.setFromUnitVectors(V(0,0,1),d);o.scale.setScalar(s);inner.add(o)};
+  [[1.571,.42,.78],[3.550,.85,.68],[5.870,.85,.68],[4.700,.9,.62]].forEach(a=>put(mesh(head,mP),...a));
+  [[.45,.95,.8],[2.700,.95,.8],[1.571,1.250,.78],[4.700,.25,.7],[2.150,1.330,.62],[.95,1.330,.62]].forEach(a=>{const b=bloom(1);put(b.g,...a);b.g.rotateZ(1.571*0)});
+  const lf=[];for(let i=0;i<16;i++)lf.push([leaf,new T.Matrix4().makeRotationY(i*.393).multiply(M([0,.05,.75],[1.050+(i%2)*.25,0,0],[1,.95,1]))]);inner.add(mesh(merge(lf),mP));
+  const wb=tint(new T.SphereGeometry(.045,8,6),C('#ffffff')),w=[];for(let i=0;i<110;i++){const a=rnd(0,6.283),e=rnd(.1,1.350),q=rnd(1.250,1.550);w.push([wb,M([Math.cos(a)*Math.sin(e)*q,Math.cos(e)*q*.85,Math.sin(a)*Math.sin(e)*q],[0,0,0],rnd(.6,1.200))])}inner.add(mesh(merge(w),mP));
+}
+const moon=new T.Mesh(new T.CircleGeometry(2.900,64),new T.MeshBasicMaterial({fog:false,transparent:true,map:tex(512,(g,w)=>{g.fillStyle='#ffe9b8';g.fillRect(0,0,w,w);for(const[x,y,r]of[[150,170,46],[330,120,30],[380,300,58],[200,370,36],[90,300,24],[290,230,20]]){g.fillStyle='#f3d08e';g.beginPath();g.arc(x,y,r,0,7);g.fill()}})}));
+moon.position.set(0,BY+.5,-9);sc.add(moon);const mh=spr(glow('rgba(255,225,160,.6)','rgba(255,205,140,.28)'),15);mh.position.set(0,BY+.5,-9.500);
+ 
+// ---- loose petals ----
+const PN=170,pet=new T.InstancedMesh(petal(.24,.09,round,.03,.05,()=>C('#fff'),3,4),mat(),PN),ps3=[];pet.frustumCulled=false;sc.add(pet);let pi=0;
+for(let i=0;i<PN;i++){ps3.push({p:V(0,-99,0),v:V(0,0,0),r:V(rnd(0,6),rnd(0,6),0),l:0});pet.setColorAt(i,C(['#ffcf1a','#ff7dc0','#fff0f8','#ffa81a'][i%4]))}
+function toss(p,n,sp){for(let i=0;i<n;i++){const o=ps3[pi++%PN];o.p.copy(p);o.v.set(rnd(-1,1)*sp,rnd(.3,1.500)*sp,rnd(-.4,1)*sp);o.l=5}}
+ 
+// ---- lights ----
+const hemi=new T.HemisphereLight(0xffffff,0x88aa66,1),dir=new T.DirectionalLight(0xffffff,1),tip=new T.PointLight(C('#ffb860'),0,9,1.500);
+dir.castShadow=true;dir.shadow.mapSize.set(1024,1024);Object.assign(dir.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:30});dir.shadow.bias=-.0015;dir.shadow.normalBias=.03;dir.shadow.radius=4;
+sc.add(hemi,dir,dir.target,tip);
+const K={sky:['#dcecff','#ffd6d0','#8ea2ff'],gr:['#8fbf6a','#c8788a','#27306e'],hi:[.95,.85,.72],dc:['#fff0cc','#ff9550','#b4c4ff'],di:[1.050,1.100,.5],fog:['#ffd0e4','#f98a68','#26357f'],sun:['#fff3b0','#ffcf5a','#ff8a4a'],sy:[13,3.600,-9],sx:[9,3,2],st:[0,0,1]};
+for(const k in K)if(typeof K[k][0]==='string')K[k]=K[k].map(C);
+const at=(k,t)=>{const i=t<1?0:1,f=cl(t-i),a=K[k];return a[0].isColor?a[i].clone().lerp(a[i+1],f):lerp(a[i],a[i+1],f)};
+ 
+// ---- camera shots: fit a box of w by h ----
+const shots={sun:{c:V(0,2.450,0),w:3.900,h:4.500},orc:{c:V(13.050,2.300,0),w:3.700,h:4.300},bou:{c:V(0,BY-.75,0),w:4.300,h:5.900}};
+let W=0,H=0,wide=false;
+function size(){W=innerWidth;H=innerHeight;wide=W>=820;R.setSize(W,H,false);cam.aspect=W/H;cam.setViewOffset(W,H,wide?-W*.22:0,wide?0:-H*.07,W,H);cam.updateProjectionMatrix();suns.forEach(f=>f.all.forEach(o=>o.visible=!wide||f.home.x>-1.800))}
+let pr=Math.min(devicePixelRatio||1,2);R.setPixelRatio(pr);addEventListener('resize',size);size();
+const cc=shots.sun.c.clone();let cd=0,tm=0,bend=0,sh=0,dragR=0,first=true;
+const ptr={x:0,y:0,on:0,down:false},ray=new T.Raycaster(),pl=new T.Plane(V(0,0,1),0),aim=V(0,3,8),tmp=V(0,0,0);
+function pt(z){ray.setFromCamera({x:ptr.x/W*2-1,y:1-ptr.y/H*2},cam);pl.constant=-z;return ray.ray.intersectPlane(pl,V(0,0,0))}
+addEventListener('pointermove',e=>{if(ptr.down&&S.k===5)dragR=cl(dragR+(e.clientX-ptr.x)*.008,-1.200,1.200);ptr.x=e.clientX;ptr.y=e.clientY;ptr.on=performance.now()});
+addEventListener('pointerup',()=>ptr.down=false);addEventListener('pointercancel',()=>ptr.down=false);
+cv.addEventListener('pointerdown',e=>{
+  ptr.down=true;ptr.x=e.clientX;ptr.y=e.clientY;ptr.on=performance.now();
+  if(S.k===2&&S.open<5){
+    let best=null,bd=80;
+    main5.forEach(b=>{if(b.to)return;b.g.getWorldPosition(tmp).project(cam);const d=Math.hypot((tmp.x+1)/2*W-ptr.x,(1-tmp.y)/2*H-ptr.y);if(d<bd){bd=d;best=b}});
+    if(best){best.to=1;S.open++;draw();toss(best.g.getWorldPosition(V(0,0,0)),12,1.300);return}
+  }
+  const p=pt(1);if(p)toss(p,7,1.200);
+});
+const look=new T.Object3D();let last=performance.now(),slow=0,cnt=0;
+function frame(now){
+  requestAnimationFrame(frame);
+  const raw=(now-last)/1000,dt=Math.min(raw,.05),t=now/1000;last=now;
+  // step the resolution down on phones that cannot keep up
+  if(raw<.3&&cnt<240){slow+=raw;if(++cnt%60===0){if(slow/60>.03&&pr>1){pr=Math.max(1,pr*.75);R.setPixelRatio(pr);size();if(pr===1)R.shadowMap.autoUpdate=false}slow=0}}
+  const e=k=>first||calm?1:1-Math.exp(-dt*k),s=story[S.k],sh0=shots[s.at];
+  tm=lerp(tm,s.t,e(1));bend=lerp(bend,S.k===3?1:0,e(1.400));sh=lerp(sh,S.k===1||S.k===3||S.k===4?1:0,e(4));
+  const tan=Math.tan(cam.fov*Math.PI/360),d=Math.max(sh0.h/2/tan/(wide?.86:.66),sh0.w/2/(tan*cam.aspect*(wide?.56:1)));
+  cc.lerp(sh0.c,e(1.500));cd=lerp(cd,d,e(1.500));
+  const px=(ptr.x/W-.5)*(ptr.on?1:0);
+  cam.position.set(cc.x+Math.sin(t*.25)*.25+px*.7,cc.y+.35+Math.sin(t*.3)*.1,cc.z+cd);cam.lookAt(cc);cam.updateMatrixWorld();
+  // flowers follow the finger, or wander gently when nobody touches
+  const act=now-ptr.on<3500&&ptr.on,p=act&&pt(3);
+  aim.lerp(p||V(cc.x+Math.sin(t*.6)*1.800,2.700+Math.sin(t*.43)*.9,6),e(5));
+  for(const f of suns){
+    const sw=calm?0:Math.sin(t*1.100+f.ph)*.05;f.h.position.set(f.home.x+sw,f.home.y-bend*.22,f.home.z+bend*.15);
+    look.position.copy(f.h.position);look.lookAt(aim);look.rotateX(bend*1.050);look.rotateZ(sw);
+    if(first)f.h.quaternion.copy(look.quaternion);else f.h.quaternion.slerp(look.quaternion,e(4.500-f.i*.25));
+    f.g.scale.setScalar(Math.max(.001,sh));f.g.position.set(0,.04+(1-sh)*1.200,.24);f.g.visible=sh>.01;
+  }
+  main5.forEach((b,i)=>{if(S.open===5)b.to=1;else if(!S.open)b.to=0});back.forEach(b=>b.to=S.open===5?1:0);
+  [...main5,...back].forEach((b,i)=>{if(Math.abs(b.o-b.to)>.001||first){b.o=lerp(b.o,b.to,e(2.600-(i%5)*.25));b.set(b.o)}b.g.rotation.x=.05+(calm?0:Math.sin(t*1.300+i)*.04)});
+  inner.rotation.y=(calm?0:Math.sin(t*.5)*.3)+dragR;bou.position.y=BY+(calm?0:Math.sin(t*.9)*.1);bou.visible=moon.visible=mh.visible=S.k===5||cc.y>5;
+  // sky and light
+  hemi.color=at('sky',tm);hemi.groundColor=at('gr',tm);hemi.intensity=at('hi',tm);dir.color=at('dc',tm);dir.intensity=at('di',tm);sc.fog.color=at('fog',tm);
+  dir.target.position.copy(cc);dir.position.set(cc.x-4,cc.y+7,cc.z+8);
+  sun.material.color=at('sun',tm);sun.position.set(at('sx',tm)+cc.x*1.100,at('sy',tm),-40);halo.position.copy(sun.position);halo.position.z=-39;halo.material.opacity=cl(2-tm);
+  clouds.forEach((c,i)=>{c.material.opacity=.92-.38*tm;c.material.color=mix(C('#ffffff'),C(tm>1?'#5a6cc8':'#ffb0a0'),tm>1?1:tm);c.position.x+=dt*.12*(1+i%3)});
+  const ni=cl(tm-1);stars.material.opacity=ni;flies.material.opacity=ni*(.75+.25*Math.sin(t*3));
+  tip.intensity=ni*1.500;tip.position.set(lerp(cc.x,aim.x,.7),S.k===5?cc.y+1.500:aim.y,3.600);
+  if(ni>0){for(let i=0;i<fp.count;i++){fp.array[i*3]=f0[i*3]+Math.sin(t*.5+i)*.5;fp.array[i*3+1]=f0[i*3+1]+Math.sin(t*.7+i*2)*.35}fp.needsUpdate=true}
+  ps3.forEach((o,i)=>{if(o.l>0){o.l-=dt;o.v.y-=1.700*dt;o.v.multiplyScalar(1-.9*dt);o.p.addScaledVector(o.v,dt);o.p.x+=Math.sin(t*2+i)*.004;o.r.x+=dt*2;o.r.y+=dt*1.500}O.position.copy(o.p);O.rotation.set(o.r.x,o.r.y,0);O.scale.setScalar(cl(o.l));O.updateMatrix();pet.setMatrixAt(i,O.matrix)});pet.instanceMatrix.needsUpdate=true;
+  R.render(sc,cam);first=false;
+}
+requestAnimationFrame(frame);
+return{rain(n){for(let i=0;i<n;i++)toss(V(cc.x+rnd(-2.500,2.500),cc.y+rnd(-.5,3.200),rnd(.8,2.500)),1,1.300)}};
+}
+function start(d){
+  if(d&&story[d.k]&&d.open>=0)S={k:d.k,open:d.open===5||d.k!==2?d.open:0,end:d.end??-1};
+  draw();
+  try{W3=world()}catch(e){console.warn('3D not available',e)}
+}
+const hot=window.claude?.hot;
+hot?.snapshot?.(()=>S);
+if(hot?.ready)hot.ready(start);else start(hot?.data);
+}
+</script>
+</body>
+</html>
+ 
